@@ -2,10 +2,8 @@
 name: Build Koroblux APK
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+
 permissions:
   contents: read
 
@@ -16,15 +14,14 @@ jobs:
     steps:
       - name: Download repository
         uses: actions/checkout@v4
-        with:
-          lfs: true
 
-      - name: Check APK
+      - name: Download original Rokori APK
         run: |
-          if [ ! -f Rokori.apk ]; then
-            echo "Rokori.apk is missing!"
-            exit 1
-          fi
+          curl -L \
+            "https://github.com/itsDRagonnnnnnnnnnnnnn/koroblux/releases/download/original-v1/rokori.apk" \
+            -o Rokori.apk
+
+          test -s Rokori.apk
 
       - name: Install APKTool
         run: |
@@ -34,7 +31,7 @@ jobs:
       - name: Decode APK
         run: apktool d -f Rokori.apk -o decoded
 
-      - name: Rename Android resource text
+      - name: Replace Android resource branding
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -42,10 +39,13 @@ jobs:
 
           for p in Path("decoded/res").rglob("*.xml"):
               try:
-                  s = p.read_text()
-                  new = re.sub("Rokori", "Koroblux", s, flags=re.I)
-                  if new != s:
-                      p.write_text(new)
+                  text = p.read_text()
+                  updated = re.sub(
+                      "rokori", "Koroblux", text,
+                      flags=re.IGNORECASE
+                  )
+                  if updated != text:
+                      p.write_text(updated)
               except Exception:
                   pass
           PY
@@ -53,7 +53,7 @@ jobs:
       - name: Rebuild APK
         run: apktool b decoded -o Koroblux-unsigned.apk
 
-      - name: Upload build result
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Koroblux-unsigned
