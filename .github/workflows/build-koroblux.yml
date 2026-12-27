@@ -1,0 +1,58 @@
+
+name: Build Koroblux APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Check APK
+        run: |
+          if [ ! -f Rokori.apk ]; then
+            echo "Rokori.apk is missing!"
+            exit 1
+          fi
+
+      - name: Install APKTool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool
+
+      - name: Decode APK
+        run: apktool d -f Rokori.apk -o decoded
+
+      - name: Rename Android resource text
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          for p in Path("decoded/res").rglob("*.xml"):
+              try:
+                  s = p.read_text()
+                  new = re.sub("Rokori", "Koroblux", s, flags=re.I)
+                  if new != s:
+                      p.write_text(new)
+              except Exception:
+                  pass
+          PY
+
+      - name: Rebuild APK
+        run: apktool b decoded -o Koroblux-unsigned.apk
+
+      - name: Upload build result
+        uses: actions/upload-artifact@v4
+        with:
+          name: Koroblux-unsigned
+          path: Koroblux-unsigned.apk
